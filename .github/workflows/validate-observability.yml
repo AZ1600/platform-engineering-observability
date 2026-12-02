@@ -86,7 +86,7 @@ jobs:
     name: End-to-end smoke test
     needs: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -104,6 +104,9 @@ jobs:
 
       - name: Run end-to-end smoke test
         run: ./scripts/observability-smoke.sh
+
+      - name: Verify incident detection and recovery
+        run: python3 scripts/verify-incident.py
 
       - name: Show service status
         if: always()
