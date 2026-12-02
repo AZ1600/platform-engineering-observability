@@ -1839,3 +1839,16 @@ Focused on Platform Engineering, Kubernetes, Cloud Infrastructure, Observability
 Portfolio: [Olawale Azeez Portfolio](https://az1600.github.io)
 
 GitHub: [AZ1600](https://github.com/AZ1600)
+---
+
+## Operational Incident Response
+
+The project includes operational runbooks covering
+application errors, latency, monitoring target failures
+and SLO error-budget burn-rate alerts.
+
+[View Incident Response Runbooks](docs/runbooks/incident-response.md)
+
+Automated incident lifecycle testing verifies detection,
+Alertmanager receipt, alert resolution and application
+recovery in an isolated GitHub Actions environment.
