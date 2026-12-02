@@ -169,4 +169,8 @@ wait_for_loki_log
 wait_for_tempo_trace
 
 echo
+echo "Verifying end-to-end log-to-trace correlation..."
+
+python3 "$(dirname "${BASH_SOURCE[0]}")/verify-log-trace.py"
+
 echo "End-to-end observability smoke test passed."
