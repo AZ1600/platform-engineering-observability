@@ -75,7 +75,7 @@ packaging==26.3
     # via opentelemetry-instrumentation
 prometheus-client==0.26.0
     # via prometheus-fastapi-instrumentator
-prometheus-fastapi-instrumentator==8.1.0
+prometheus-fastapi-instrumentator==8.1.1
     # via -r requirements.in
 protobuf==7.36.2
     # via
