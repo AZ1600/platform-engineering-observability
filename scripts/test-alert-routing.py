@@ -33,7 +33,7 @@ def verify(url):
         try:
             api("/-/ready")
             break
-        except URLError:
+        except (URLError, ConnectionError, TimeoutError):
             time.sleep(0.25)
     else:
         raise RuntimeError("Alertmanager did not become ready")
