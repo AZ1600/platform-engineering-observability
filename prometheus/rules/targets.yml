@@ -11,3 +11,14 @@ groups:
         annotations:
           summary: "Target {{ $labels.instance }} is down"
           description: "Prometheus cannot scrape {{ $labels.job }} at {{ $labels.instance }}."
+
+      # A failed scrape still emits up=0. Detect loss of the entire job separately.
+      - alert: DemoApiScrapeJobMissing
+        expr: absent_over_time(up{job="demo-api"}[2m])
+        for: 1m
+        labels:
+          severity: warning
+          service: demo-api
+        annotations:
+          summary: "Prometheus has no recent demo-api scrape samples"
+          description: "Check the demo-api scrape configuration and active targets in Prometheus."
