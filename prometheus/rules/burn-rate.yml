@@ -10,31 +10,13 @@ groups:
       # burn rate = observed failure ratio / allowed failure ratio
 
       - record: demo_api:availability_burn_rate:1m
+        # Count missing successes as zero only when there is traffic.
         expr: |
-          (
-            1 -
-            (
-              sum(
-                rate(
-                  http_requests_total{
-                    job="demo-api",
-                    handler!="/metrics",
-                    status!~"5.."
-                  }[1m]
-                )
-              )
-              /
-              sum(
-                rate(
-                  http_requests_total{
-                    job="demo-api",
-                    handler!="/metrics"
-                  }[1m]
-                )
-              )
-            )
-          )
-          / 0.01
+          (1 - (
+            (sum(rate(http_requests_total{job="demo-api",handler!="/metrics",status!~"5.."}[1m])) or vector(0))
+            /
+            (sum(rate(http_requests_total{job="demo-api",handler!="/metrics"}[1m])) > 0)
+          )) / 0.01
 
       - record: demo_api:availability_burn_rate:5m
         expr: |
@@ -45,31 +27,13 @@ groups:
           / 0.01
 
       - record: demo_api:availability_burn_rate:15m
+        # Count missing successes as zero only when there is traffic.
         expr: |
-          (
-            1 -
-            (
-              sum(
-                rate(
-                  http_requests_total{
-                    job="demo-api",
-                    handler!="/metrics",
-                    status!~"5.."
-                  }[15m]
-                )
-              )
-              /
-              sum(
-                rate(
-                  http_requests_total{
-                    job="demo-api",
-                    handler!="/metrics"
-                  }[15m]
-                )
-              )
-            )
-          )
-          / 0.01
+          (1 - (
+            (sum(rate(http_requests_total{job="demo-api",handler!="/metrics",status!~"5.."}[15m])) or vector(0))
+            /
+            (sum(rate(http_requests_total{job="demo-api",handler!="/metrics"}[15m])) > 0)
+          )) / 0.01
 
 
       # Latency burn rate

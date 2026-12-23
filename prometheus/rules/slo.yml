@@ -3,38 +3,11 @@ groups:
     interval: 15s
     rules:
       - record: demo_api:sli_availability_ratio:5m
+        # Count missing successes as zero only when there is traffic.
         expr: |
-          (
-            sum(
-              rate(
-                http_requests_total{
-                  job="demo-api",
-                  handler!="/metrics",
-                  status!~"5.."
-                }[5m]
-              )
-            )
-            /
-            sum(
-              rate(
-                http_requests_total{
-                  job="demo-api",
-                  handler!="/metrics"
-                }[5m]
-              )
-            )
-          )
-          and on()
-          (
-            sum(
-              rate(
-                http_requests_total{
-                  job="demo-api",
-                  handler!="/metrics"
-                }[5m]
-              )
-            ) > 0
-          )
+          (sum(rate(http_requests_total{job="demo-api",handler!="/metrics",status!~"5.."}[5m])) or vector(0))
+          /
+          (sum(rate(http_requests_total{job="demo-api",handler!="/metrics"}[5m])) > 0)
 
       - record: demo_api:sli_latency_under_1s_ratio:5m
         expr: |
