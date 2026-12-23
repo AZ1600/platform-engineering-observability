@@ -402,3 +402,57 @@ tests:
       - eval_time: 38m
         alertname: DemoApiLatencySlowBurn
         exp_alerts: []
+
+  - name: missing-demo-api-job-fires-and-recovers
+    interval: 1m
+    input_series:
+      - series: 'up{job="demo-api",instance="demo-api:8000"}'
+        values: "1 1 stale _ _ _ 1 1"
+      - series: 'up{job="node-exporter",instance="node-exporter:9100"}'
+        values: "1x7"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts:
+          - exp_labels:
+              job: demo-api
+              service: demo-api
+              severity: warning
+            exp_annotations:
+              summary: "Prometheus has no recent demo-api scrape samples"
+              description: "Check the demo-api scrape configuration and active targets in Prometheus."
+      - eval_time: 5m
+        alertname: TargetDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
+
+  - name: failed-scrapes-do-not-duplicate-target-down
+    interval: 1m
+    input_series:
+      - series: 'up{job="demo-api",instance="demo-api:8000"}'
+        values: "0x6"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
+
+  - name: brief-demo-api-scrape-gap-does-not-fire
+    interval: 1m
+    input_series:
+      - series: 'up{job="demo-api",instance="demo-api:8000"}'
+        values: "1 1 _ 1 1 1"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: DemoApiScrapeJobMissing
+        exp_alerts: []
