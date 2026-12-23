@@ -4,6 +4,8 @@ route:
   group_by:
     - alertname
     - job
+    - service
+    - severity
 
   group_wait: 10s
   group_interval: 30s
@@ -13,6 +15,20 @@ route:
     - receiver: "slack-notifications"
       matchers:
         - severity=~"warning|critical"
+
+# Only suppress a warning for the same demo API SLO during a fast burn.
+inhibit_rules:
+  - source_matchers:
+      - 'alertname=~"DemoApi(Availability|Latency)FastBurn"'
+      - 'severity="critical"'
+      - 'service="demo-api"'
+      - 'slo=~"availability|latency"'
+    target_matchers:
+      - 'alertname=~"DemoApi(Availability|Latency)SlowBurn"'
+      - 'severity="warning"'
+      - 'service="demo-api"'
+      - 'slo=~"availability|latency"'
+    equal: [service, slo, signal]
 
 receivers:
   - name: "local"

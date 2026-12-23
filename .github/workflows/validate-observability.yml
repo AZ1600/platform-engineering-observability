@@ -74,6 +74,9 @@ jobs:
             alertmanager \
             check-config /etc/alertmanager/alertmanager.yml
 
+      - name: Test Alertmanager routing and inhibition
+        run: python3 scripts/test-alert-routing.py
+
       - name: Validate Grafana dashboard JSON
         run: |
           set -e
