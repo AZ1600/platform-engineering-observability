@@ -311,3 +311,94 @@ tests:
       - expr: demo_api:availability_burn_rate:15m
         eval_time: 18m
         exp_samples: []
+
+  - name: idle-latency-windows-produce-no-burn-samples
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="demo-api",handler="/work",le="1.0"}'
+        values: "120x80"
+      - series: 'http_request_duration_seconds_count{job="demo-api",handler="/work"}'
+        values: "150x80"
+    promql_expr_test:
+      - expr: demo_api:latency_burn_rate:1m
+        eval_time: 18m
+        exp_samples: []
+      - expr: demo_api:latency_burn_rate:5m
+        eval_time: 18m
+        exp_samples: []
+      - expr: demo_api:latency_burn_rate:15m
+        eval_time: 18m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: DemoApiLatencyFastBurn
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: DemoApiLatencySlowBurn
+        exp_alerts: []
+
+  # 10% slow requests consume the 5% allowance at 2x the sustainable rate.
+  - name: sustained-latency-triggers-only-slow-burn
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="demo-api",handler="/work",le="1.0"}'
+        values: "0+54x80"
+      - series: 'http_request_duration_seconds_count{job="demo-api",handler="/work"}'
+        values: "0+60x80"
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: DemoApiLatencyFastBurn
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: DemoApiLatencySlowBurn
+        exp_alerts:
+          - exp_labels:
+              alertname: DemoApiLatencySlowBurn
+              severity: warning
+              service: demo-api
+              signal: latency
+              slo: latency
+            exp_annotations:
+              summary: "Demo API latency error budget is being consumed"
+              description: "Latency error budget consumption has remained above the sustainable burn rate."
+
+  # 50% slow for 20 minutes, then all requests complete within one second.
+  - name: latency-fast-burn-fires-and-clears-on-recovery
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="demo-api",handler="/work",le="1.0"}'
+        values: "0+30x80 2460+60x79"
+      - series: 'http_request_duration_seconds_count{job="demo-api",handler="/work"}'
+        values: "0+60x160"
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: DemoApiLatencyFastBurn
+        exp_alerts:
+          - exp_labels:
+              alertname: DemoApiLatencyFastBurn
+              severity: critical
+              service: demo-api
+              signal: latency
+              slo: latency
+            exp_annotations:
+              summary: "Demo API latency error budget is burning quickly"
+              description: "Latency error budget consumption has exceeded 4x the sustainable burn rate."
+      # The 1m window has recovered even though the 5m window is still elevated.
+      - eval_time: 22m
+        alertname: DemoApiLatencyFastBurn
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: DemoApiLatencySlowBurn
+        exp_alerts:
+          - exp_labels:
+              alertname: DemoApiLatencySlowBurn
+              severity: warning
+              service: demo-api
+              signal: latency
+              slo: latency
+            exp_annotations:
+              summary: "Demo API latency error budget is being consumed"
+              description: "Latency error budget consumption has remained above the sustainable burn rate."
+      - eval_time: 38m
+        alertname: DemoApiLatencySlowBurn
+        exp_alerts: []
