@@ -40,6 +40,7 @@ groups:
       #
       # Latency SLO = 95%
       # Allowed slow-request ratio = 5%
+      # Filter zero request rates so idle windows produce no burn sample.
 
       - record: demo_api:latency_burn_rate:1m
         expr: |
@@ -56,13 +57,15 @@ groups:
                 )
               )
               /
-              sum(
-                rate(
-                  http_request_duration_seconds_count{
-                    job="demo-api",
-                    handler!="/metrics"
-                  }[1m]
-                )
+              (
+                sum(
+                  rate(
+                    http_request_duration_seconds_count{
+                      job="demo-api",
+                      handler!="/metrics"
+                    }[1m]
+                  )
+                ) > 0
               )
             )
           )
@@ -91,13 +94,15 @@ groups:
                 )
               )
               /
-              sum(
-                rate(
-                  http_request_duration_seconds_count{
-                    job="demo-api",
-                    handler!="/metrics"
-                  }[15m]
-                )
+              (
+                sum(
+                  rate(
+                    http_request_duration_seconds_count{
+                      job="demo-api",
+                      handler!="/metrics"
+                    }[15m]
+                  )
+                ) > 0
               )
             )
           )
