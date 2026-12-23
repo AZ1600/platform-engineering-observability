@@ -10,7 +10,8 @@ Built with FastAPI, OpenTelemetry, Prometheus, Grafana, Loki, Tempo, Alertmanage
 
 | Capability | Evidence |
 | --- | --- |
-| Prometheus rule testing | 11 named synthetic test scenarios; configuration validation passed |
+| Prometheus rule testing | [21 synthetic scenarios](prometheus/tests/rules.test.yml) cover outages, idle periods, missing scrapes and recovery |
+| Alertmanager routing | [Docker integration test](scripts/test-alert-routing.py) verifies receiver selection and suppression of matching warnings for both SLOs |
 | End-to-end telemetry | Application metrics, structured logs and distributed traces verified |
 | Log-to-trace correlation | Matching trace ID, span ID and `perform-demo-work` operation verified |
 | Incident detection | 90.5 seconds in the CI hardening PR run |
@@ -18,9 +19,9 @@ Built with FastAPI, OpenTelemetry, Prometheus, Grafana, Loki, Tempo, Alertmanage
 | Incident response | Prometheus firing, Alertmanager receipt, alert clearance and application recovery verified |
 | CI hardening | Commit-pinned checkout, disabled credential persistence, Ubuntu 24.04 runner and digest-pinned application base image |
 
-Source: [successful CI run for PR #26](https://github.com/AZ1600/platform-engineering-observability/actions/runs/46911445457), 2 December 2026. The earlier [incident lifecycle run](https://github.com/AZ1600/platform-engineering-observability/actions/runs/46904289386) measured 85.4 seconds for detection and 266.2 seconds for alert recovery.
+The detection and recovery timings come from the [successful CI run for PR #26](https://github.com/AZ1600/platform-engineering-observability/actions/runs/46911445457), 2 December 2026. The earlier [incident lifecycle run](https://github.com/AZ1600/platform-engineering-observability/actions/runs/46904289386) measured 85.4 seconds for detection and 266.2 seconds for alert recovery.
 
-These are individual controlled lab measurements, not production MTTD, MTTR or long-term SLO compliance statistics.
+These timings describe individual lab runs. Estimating production MTTD, MTTR or long-term SLO compliance requires a longer observation period.
 
 ## Architecture
 
@@ -84,6 +85,18 @@ Application logs carry `trace_id` and `span_id`. Grafana's Loki data source prov
 
 The short observation windows are for lab validation, not a rolling monthly error budget.
 
+### How alerts behave during an incident
+
+| Scenario | Expected behaviour |
+| --- | --- |
+| Every request returns HTTP 5xx and no success series exists | Availability falls to 0%. The service consumes its 1% error allowance at 100× the sustainable rate. |
+| Request counters stop increasing | Idle windows produce no availability or latency burn-rate sample. |
+| Latency recovers after a sustained spike | The fast-burn alert can clear while the slower windows still justify a warning. |
+| Prometheus fails to scrape a target | `TargetDown` fires after one minute of `up == 0`. |
+| All demo API scrape samples disappear | `DemoApiScrapeJobMissing` checks a two-minute window and fires if the condition persists for another minute. |
+
+[Alertmanager](alertmanager/alertmanager.yml) groups notifications by alert name, job, service and severity. During a critical availability burn, it suppresses the matching slow-burn warning for the same service, SLO and signal. A latency warning or missing-scrape alert can still reach the configured receiver. [PR #48](https://github.com/AZ1600/platform-engineering-observability/pull/48) adds the routing policy and its integration test.
+
 ## Incident detection and recovery case study
 
 The automated test deliberately generates HTTP 500 responses against the isolated CI stack. It preserves the real alert condition: a five-minute error-rate window above 10%, sustained for one minute.
@@ -111,7 +124,7 @@ GitHub Actions runs on pull requests to `main` and pushes to `main`.
 | Docker Compose validation | Start full stack and wait for readiness |
 | Application image build and Python syntax | Generate and verify metrics, logs and traces |
 | Prometheus configuration and rule tests | Match a Loki log to its Tempo span |
-| Alertmanager configuration | Verify incident detection and recovery |
+| Alertmanager configuration, routing and inhibition | Verify incident detection and recovery |
 | Grafana dashboard JSON | Collect failure diagnostics and clean up stack |
 
 Security and reproducibility controls include:
@@ -160,11 +173,18 @@ bash scripts/observability-smoke.sh
 
 The incident lifecycle test is intentionally restricted to the isolated GitHub Actions environment. Do not bypass its safety guard to inject incidents into a shared environment.
 
-Run Prometheus rule tests:
+### Check alert behaviour locally
+
+From the repository root, run the rule tests, validate the Alertmanager configuration and test routing. The routing script starts a temporary container with Slack delivery disabled, checks the Alertmanager API and removes the container.
 
 ```bash
 docker compose run --rm --no-deps --entrypoint /bin/promtool \
   prometheus test rules /etc/prometheus/tests/rules.test.yml
+
+docker compose run --rm --no-deps --entrypoint /bin/amtool \
+  alertmanager check-config /etc/alertmanager/alertmanager.yml
+
+python3 scripts/test-alert-routing.py
 ```
 
 Stop the lab without deleting named volumes:
